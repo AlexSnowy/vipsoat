@@ -1,6 +1,6 @@
 // VipSoat: форма заявки и галерея
 {
-const ENDPOINT = 'APPS_SCRIPT_URL'; // Google Apps Script: пересылает заявку в Telegram
+const ENDPOINT = 'https://script.google.com/macros/s/AKfycbyqtSHsKBJHsiu1STWk5L7wIPznN38LWU-e9eWZeMnDxTBin3qIugT3JlYgHsW4pxkrNw/exec'; // Google Apps Script: пересылает заявку в Telegram
 const L = window.L || {}, LANG = window.LANG || 'ru';
 const $ = s => document.querySelector(s);
 const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

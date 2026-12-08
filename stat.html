@@ -24,7 +24,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 tbody tr:last-child td{border-bottom:0}
 tfoot td{border-top:2px solid var(--ink);border-bottom:0;font-weight:600;background:#faf9f6}
 img.ph{width:60px;height:45px;object-fit:cover;border-radius:6px;background:#eee;display:block}
-img.rc{width:26px;height:26px;object-fit:cover;border-radius:4px;background:#eee;vertical-align:middle;margin-left:6px;cursor:zoom-in}
+img.ph{cursor:zoom-in}img.rc{width:26px;height:26px;object-fit:cover;border-radius:4px;background:#eee;vertical-align:middle;margin-left:6px;cursor:zoom-in}
 .st{display:inline-block;padding:3px 9px;border-radius:20px;font-size:12px;white-space:nowrap;background:#eef0f2}
 .st.sold{background:#e3f0ea;color:var(--em)}.st.refused{background:#f6e6e3;color:var(--red)}.st.contacted{background:#f5efe1;color:#8a6a24}
 .sub{font-size:12px;color:var(--mute)}a{color:inherit}
@@ -32,7 +32,7 @@ img.rc{width:26px;height:26px;object-fit:cover;border-radius:4px;background:#eee
 .note{color:var(--mute);font-size:12px;margin-top:10px}
 .empty{padding:40px;text-align:center;color:var(--mute)}
 #zoom{position:fixed;inset:0;background:rgba(0,0,0,.8);display:grid;place-items:center;z-index:9;cursor:zoom-out}
-#zoom img{max-width:92vw;max-height:92vh;border-radius:8px}
+#zoom img{max-width:94vw;max-height:94vh;border-radius:8px;background:#222;min-width:60px;min-height:60px;object-fit:contain}
 </style></head>
 <body>
 <div id="gate"><div><input id="pw" type="password" inputmode="numeric" autocomplete="off" aria-label="Пароль" autofocus><div class="err" id="err"></div></div></div>
@@ -71,7 +71,7 @@ img.rc{width:26px;height:26px;object-fit:cover;border-radius:4px;background:#eee
     var money = function (v, by, ph) { return v == null ? '' : (v ? '$' + fmt(v) : '—') + (by ? '<div class="sub">' + esc(by) + tgImg(ph, 'rc') + '</div>' : ''); };
     $('#tbl').innerHTML = '<table><thead><tr><th>Фото</th><th>Дата</th><th>#</th><th>Модель</th><th>Клиент</th><th>Статус</th><th>Доставка</th><th class="n">Покупка ¥</th><th class="n">Продажа $</th><th class="n">Аванс</th><th class="n">Расчёт</th><th class="n">≈ Прибыль $</th><th>Комментарий</th></tr></thead><tbody>' +
       rows.map(function (r) {
-        var ph = !r.photo ? '' : /^https:/.test(r.photo) ? '<img class="ph" loading="lazy" src="' + esc(r.photo) + '" alt="" onerror="this.onerror=null;this.src=this.src.replace(/\\.jpg$/,\'-600.webp\')">' : tgImg(r.photo, 'ph');
+        var ph = !r.photo ? '' : /^https:/.test(r.photo) ? '<img class="ph" loading="lazy" src="' + esc(r.photo) + '" alt="" onerror="this.onerror=null;this.src=this.src.replace(/\\.jpg$/,\'-600.webp\')">' : tgImg(r.photo, 'ph').replace('<img ', '<img data-full="' + esc(r.photo_full || '') + '" ');
         var dl = r.status !== 'sold' ? '' : r.deliv ? '🚚 Доставлено<div class="sub">' + esc(r.deliv_at) + '</div>' : r.ship ? '📦 Отправлено<div class="sub">' + esc(r.ship_at) + '</div>' : '<span class="sub">ждёт отправки</span>';
         return '<tr><td>' + ph + '</td><td>' + esc(r.date) + '</td><td>' + esc(r.id) + '</td>' +
           '<td>' + (r.page ? '<a href="' + esc(r.page) + '" target="_blank" rel="noopener">' + esc(r.model || '—') + '</a>' : esc(r.model || '—')) + (r.source === 'manual' ? '<div class="sub">напрямую</div>' : '') + '</td>' +
@@ -98,10 +98,21 @@ img.rc{width:26px;height:26px;object-fit:cover;border-radius:4px;background:#eee
     paint(0);
     if (tot.sell && tot.buy) fetch('https://open.er-api.com/v6/latest/CNY').then(function (r) { return r.json(); }).then(function (x) { paint(x && x.rates && x.rates.USD || 0); }).catch(function () {});
   }
+  var full = {}; // кэш полноразмерных фото из Telegram
+  function openZoom(src) { $('#zoom img').src = src; $('#zoom').hidden = false; }
   document.addEventListener('click', function (e) {
-    var im = e.target.closest('img.rc'); if (im && im.src) { $('#zoom img').src = im.src; $('#zoom').hidden = false; return; }
-    if (e.target.closest('#zoom')) $('#zoom').hidden = true;
+    if (e.target.closest('#zoom')) { $('#zoom').hidden = true; $('#zoom img').removeAttribute('src'); return; }
+    var im = e.target.closest('img.rc, img.ph'); if (!im) return;
+    e.preventDefault();
+    var fid = im.dataset.full || im.dataset.tg;
+    if (!fid) { openZoom(String(im.src).replace(/-600\.webp$/, '-1400.webp')); return; }
+    if (full[fid]) { openZoom(full[fid]); return; }
+    $('#zoom').hidden = false; $('#zoom img').src = im.src || '';
+    fetch(API + '?action=photo&key=' + encodeURIComponent(KEY) + '&full=1&f=' + encodeURIComponent(fid)).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.ok && d.data) { full[fid] = d.data; if (!$('#zoom').hidden) $('#zoom img').src = d.data; }
+    }).catch(function () {});
   });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') $('#zoom').hidden = true; });
   $('#pw').addEventListener('keydown', function (e) { if (e.key === 'Enter' && this.value.trim()) load(this.value.trim()); });
   var h = decodeURIComponent((location.hash || '').slice(1)), s = null;
   try { s = sessionStorage.getItem('vsk'); } catch (e) {}

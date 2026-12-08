@@ -223,3 +223,22 @@ document.addEventListener('click', ev => { if (box.classList.contains('on') && !
   document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); else start(); });
   start();
 })();
+
+// мобильное меню
+(function () {
+  var b = document.querySelector('[data-menu]'), m = document.getElementById('mbox');
+  if (!b || !m) return;
+  var here = location.pathname.split('/').pop() || '';
+  m.querySelectorAll('a').forEach(function (a) { if (a.getAttribute('href') === here) a.classList.add('on'); });
+  function set(on) { m.classList.toggle('on', on); b.setAttribute('aria-expanded', on ? 'true' : 'false'); }
+  b.addEventListener('click', function (e) {
+    e.stopPropagation();
+    var on = !m.classList.contains('on');
+    if (on) { var sb = document.querySelector('.sbox.on .sx'); if (sb) sb.click(); }
+    set(on);
+  });
+  document.addEventListener('click', function (e) { if (m.classList.contains('on') && !m.contains(e.target) && !b.contains(e.target)) set(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && m.classList.contains('on')) { set(false); b.focus(); } });
+  var s = document.querySelector('[data-search]'); if (s) s.addEventListener('click', function () { set(false); });
+  window.addEventListener('resize', function () { if (window.innerWidth > 1140) set(false); });
+})();

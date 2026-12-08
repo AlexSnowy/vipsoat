@@ -162,6 +162,21 @@ header .callbtn{white-space:nowrap}
 @media(max-width:1240px){.links a{font-size:14px;padding:10px 7px}header .callbtn{padding-inline:16px}}
 @media(max-width:1140px){.links{display:none}.sbtn{margin-inline-start:auto}.nav .langs{margin-inline-start:0}}
 @media(max-width:1060px){.nav{min-height:64px}}
+/* мобильное меню */
+.mbtn{display:none;place-items:center;align-content:center;gap:5px;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:transparent;cursor:pointer;flex:none;padding:0;transition:border-color .2s,background .2s}
+.mbtn span{display:block;width:18px;height:1.5px;background:var(--ink);border-radius:2px;transition:transform .25s,opacity .2s}
+.mbtn:hover,.mbtn[aria-expanded=true]{border-color:var(--plat);background:var(--bg2)}
+.mbtn[aria-expanded=true] span:nth-child(1){transform:translateY(6.5px) rotate(45deg)}
+.mbtn[aria-expanded=true] span:nth-child(2){opacity:0}
+.mbtn[aria-expanded=true] span:nth-child(3){transform:translateY(-6.5px) rotate(-45deg)}
+.mbox{position:absolute;left:0;right:0;top:100%;display:none;background:var(--bg);border-bottom:1px solid var(--line);box-shadow:0 24px 50px -24px rgba(0,0,0,.35);z-index:60}
+.mbox.on{display:block}
+.mbox nav{display:flex;flex-direction:column;padding:6px max(5vw,16px) 16px}
+.mbox a{display:block;padding:14px 2px;font-size:17px;color:var(--ink);text-decoration:none;border-bottom:1px solid var(--line)}
+.mbox a:last-child{border-bottom:0}
+.mbox a.on,.mbox a:hover{color:var(--em)}
+@media(max-width:1140px){.mbtn{display:inline-grid}}
+@media(max-width:480px){.mbtn{width:38px;height:38px}}
 /* поиск по сайту */
 .sbtn{display:inline-grid;place-items:center;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;flex:none;transition:border-color .2s,background .2s}
 .sbtn:hover,.sbtn[aria-expanded=true]{border-color:var(--plat);background:var(--bg2)}

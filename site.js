@@ -58,3 +58,100 @@ document.addEventListener('keydown', ev => {
   if (gal && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') && !$('#fModal').classList.contains('on')) goSlide(cur() + (ev.key === 'ArrowRight' ? 1 : -1));
 });
 }
+
+// VipSoat: поиск с подсказками
+{
+const L = window.L || {}, LANG = window.LANG || 'ru';
+const header = document.querySelector('header'), btn = document.querySelector('[data-search]');
+if (header && btn) {
+const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const path = slug => LANG === 'ru' ? slug : (slug ? LANG + '-' + slug : LANG);
+const TR = {а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'c',ч:'ch',ш:'sh',щ:'sh',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya',ў:'o',қ:'q',ғ:'g',ҳ:'h'};
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ё/g, 'е').replace(/[^a-zа-я0-9ўқғҳ]+/g, ' ').trim();
+const tr = s => s.replace(/[а-яёўқғҳ]/g, c => TR[c] ?? c);
+const box = document.createElement('div');
+box.className = 'sbox'; box.setAttribute('role', 'search');
+box.innerHTML = `<div class="sin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+<input type="search" id="sq" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="${esc(L.sPh)}" aria-label="${esc(L.btn)}" role="combobox" aria-expanded="true" aria-controls="sres" aria-autocomplete="list">
+<button class="sx" type="button" aria-label="${esc(L.close)}">×</button></div><div class="sres" id="sres" role="listbox"></div>`;
+header.appendChild(box);
+const inp = box.querySelector('#sq'), res = box.querySelector('#sres');
+let IDX = null, loading = null, sel = -1, showAll = false;
+const load = () => loading || (loading = fetch('search.json').then(r => r.json()).then(d => {
+  const prep = (o, txt) => { const h = norm(txt); o._h = h; o._w = h.split(' '); o._c = h.replace(/ /g, ''); o._t = tr(h); return o; };
+  d.b.forEach(o => prep(o, o.n + ' ' + o.a));
+  d.c.forEach(o => prep(o, o.b + ' ' + o.n + ' ' + o.a));
+  d.i.forEach(o => prep(o, o.b + ' ' + o.c + ' ' + o.n + ' ' + o.r + ' ' + o.a));
+  IDX = d; return d;
+}).catch(() => { loading = null; }));
+function score(o, toks) {
+  let sc = 0;
+  for (const q of toks) {
+    const qt = tr(q); let best = 0;
+    for (const w of o._w) {
+      if (w === q || w === qt) { best = Math.max(best, 6); break; }
+      if (w.startsWith(q) || (qt !== q && w.startsWith(qt))) best = Math.max(best, 4);
+    }
+    if (!best && q.length >= 2 && (o._c.includes(q) || o._t.replace(/ /g, '').includes(qt))) best = 2;
+    if (!best) return 0;
+    sc += best;
+  }
+  if (norm(o.n).startsWith(toks.join(' '))) sc += 5;
+  if (o.r && norm(o.r).replace(/ /g, '').startsWith(toks.join(''))) sc += 6;
+  return sc;
+}
+function hl(text, toks) {
+  let out = esc(text);
+  for (const q of toks) if (/^[a-z0-9]{2,}$/.test(q)) out = out.replace(new RegExp('(^|[^a-z0-9])(' + q + ')', 'ig'), '$1<mark>$2</mark>');
+  return out;
+}
+const ICO = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>';
+function render() {
+  sel = -1;
+  const q = norm(inp.value);
+  if (!IDX) { res.innerHTML = ''; return; }
+  if (!q) {
+    const pop = ['Submariner', 'Datejust', 'GMT-Master II', 'Day-Date', 'Nautilus', 'Royal Oak', 'Royal Oak Offshore', 'Code 11.59'];
+    const cs = pop.map(n => IDX.c.find(c => c.n === n)).filter(Boolean);
+    res.innerHTML = `<h5>${esc(L.sCols)}</h5><div class="chips">` + IDX.b.map(b => `<a href="${path(b.s)}">${esc(b.n)}</a>`).join('') + cs.map(c => `<a href="${path(c.s)}">${esc(c.n)}</a>`).join('') + '</div>';
+    return;
+  }
+  const toks = q.split(' ');
+  const rank = arr => arr.map(o => [score(o, toks), o]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+  const cols = [...rank(IDX.b).map(b => ({ s: b.s, n: b.n, sub: '' })), ...rank(IDX.c).map(c => ({ s: c.s, n: c.n, sub: c.b + (c.k ? ' · ' + c.k : '') }))].slice(0, 4);
+  const items = rank(IDX.i), shown = showAll ? items : items.slice(0, 8);
+  let h = '';
+  if (cols.length) h += `<h5>${esc(L.sCols)}</h5>` + cols.map(c => `<a class="r" role="option" href="${path(c.s)}"><span class="ci">${ICO}</span><span class="t"><b>${hl(c.n, toks)}</b>${c.sub ? `<small>${esc(c.sub)}</small>` : ''}</span></a>`).join('');
+  if (items.length) h += `<h5>${esc(L.sModels)} · ${items.length}</h5>` + shown.map(i => `<a class="r" role="option" href="${path(i.s)}"><img src="${i.m}" alt="" loading="lazy" width="54" height="41"><span class="t"><b>${hl(i.n, toks)}</b><small>${esc(i.b)} · ${hl(i.r, toks)}</small></span></a>`).join('');
+  if (items.length > shown.length) h += `<button class="more" type="button" data-more>${esc(L.sAll)} (${items.length})</button>`;
+  if (!h) h = `<div class="no">${esc(L.sNo).replace('{q}', esc(inp.value.trim()))}<br><button class="btn" type="button" data-lead="${esc(inp.value.trim())}">${esc(L.ask)}</button></div>`;
+  res.innerHTML = h;
+}
+function open() {
+  box.classList.add('on'); btn.setAttribute('aria-expanded', 'true');
+  inp.focus(); load().then(render); render();
+  try { if (window.ym) ym(window.YM_ID, 'reachGoal', 'search_open'); } catch (_) {}
+}
+function close() { box.classList.remove('on'); btn.setAttribute('aria-expanded', 'false'); }
+btn.setAttribute('aria-expanded', 'false');
+btn.addEventListener('click', () => box.classList.contains('on') ? close() : open());
+box.querySelector('.sx').addEventListener('click', () => { if (inp.value) { inp.value = ''; showAll = false; render(); inp.focus(); } else close(); });
+let tm; inp.addEventListener('input', () => { showAll = false; clearTimeout(tm); tm = setTimeout(render, 60); });
+res.addEventListener('click', ev => { if (ev.target.closest('[data-more]')) { showAll = true; render(); inp.focus(); } else if (ev.target.closest('[data-lead]')) close(); });
+const opts = () => [...res.querySelectorAll('a.r')];
+inp.addEventListener('keydown', ev => {
+  const o = opts();
+  if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+    ev.preventDefault(); if (!o.length) return;
+    sel = ev.key === 'ArrowDown' ? (sel + 1) % o.length : (sel - 1 + o.length) % o.length;
+    o.forEach((a, k) => a.classList.toggle('on', k === sel)); o[sel].scrollIntoView({ block: 'nearest' });
+  } else if (ev.key === 'Enter') {
+    const a = o[sel] || o[0]; if (a) { ev.preventDefault(); location.href = a.href; }
+  } else if (ev.key === 'Escape') { close(); btn.focus(); }
+});
+document.addEventListener('keydown', ev => {
+  if (ev.key === '/' && !/input|textarea/i.test(document.activeElement.tagName)) { ev.preventDefault(); open(); }
+});
+document.addEventListener('click', ev => { if (box.classList.contains('on') && !box.contains(ev.target) && !btn.contains(ev.target)) close(); });
+}
+}

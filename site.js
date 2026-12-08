@@ -5,6 +5,18 @@ const L = window.L || {}, LANG = window.LANG || 'ru';
 const $ = s => document.querySelector(s);
 const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+// фото выбранной модели для заявки: карточка в сетке или текущий слайд галереи
+let leadPhoto = '';
+function pickPhoto(el) {
+  if (!el.dataset.lead) return '';
+  let img = null;
+  const card = el.closest('.item');
+  if (card) img = card.querySelector('.ph img');
+  else if (document.getElementById('gal')) { const g = document.getElementById('gal'); const k = Math.round(g.scrollLeft / (g.clientWidth || 1)); const p = g.children[k] || g.children[0]; img = p && (p.tagName === 'IMG' ? p : p.querySelector('img')); }
+  const src = img && (img.getAttribute('src') || '');
+  const m = src.match(/([^\/]+?)-(?:600|1400|160)\.webp/);
+  return m ? m[1] : '';
+}
 function openLead(model) {
   $('#fBox').innerHTML = `<button class="x" data-close aria-label="${esc(L.close)}">×</button>
   <form id="lf" novalidate><h2>${esc(L.fT)}</h2><p>${esc(L.fP)}</p>
@@ -29,7 +41,7 @@ async function submitLead(ev) {
     clearTimeout(tm); geo = { city: g.city || '', region: g.region || '', country: g.country || '' };
   } catch (_) {}
   try {
-    const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ name, phone, model, lang: LANG, page: location.href, ...geo }) });
+    const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ name, phone, model, lang: LANG, page: location.href, photo: leadPhoto && model ? 'https://vipsoat.uz/' + leadPhoto + '.jpg' : '', photo2: leadPhoto && model ? 'https://vipsoat.uz/' + leadPhoto + '-1400.webp' : '', ...geo }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.ok) throw new Error('send');
     $('#fBox').innerHTML = `<button class="x" data-close aria-label="${esc(L.close)}">×</button><div class="done"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 5 5 9-10"/></svg></div><h2>${esc(L.okT)}</h2><p>${esc(L.okP)}</p><button class="btn ghost" data-close>${esc(L.close)}</button></div>`;
@@ -47,7 +59,7 @@ if (gal) gal.addEventListener('scroll', () => { const n = cur(); document.queryS
 document.addEventListener('click', ev => {
   const el = ev.target.closest('[data-lead],[data-close],[data-g],[data-t]');
   if (!el) return;
-  if (el.hasAttribute('data-lead')) openLead(el.dataset.lead);
+  if (el.hasAttribute('data-lead')) { leadPhoto = pickPhoto(el); openLead(el.dataset.lead); }
   else if (el.hasAttribute('data-close')) $('#fModal').classList.remove('on');
   else if (el.dataset.g) goSlide(cur() + Number(el.dataset.g));
   else if (el.dataset.t) goSlide(Number(el.dataset.t));

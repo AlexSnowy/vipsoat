@@ -36,7 +36,7 @@ img.ph{cursor:zoom-in}img.rc{width:26px;height:26px;object-fit:cover;border-radi
 </style></head>
 <body>
 <div id="gate"><div><input id="pw" type="password" inputmode="numeric" autocomplete="off" aria-label="Пароль" autofocus><div class="err" id="err"></div></div></div>
-<div class="wrap" id="app" hidden><h1>VipSoat · продажи</h1><div class="kpi" id="kpi"></div><div class="kpi cash" id="cash"></div><div class="tbl" id="tbl"></div><div class="note" id="note"></div></div>
+<div class="wrap" id="app" hidden><h1>VipSoat · продажи</h1><div class="kpi" id="kpi"></div><div class="kpi cash" id="cash"></div><div class="tbl" id="tbl"></div><h2 style="font:500 22px Georgia,serif;margin:28px 0 0">Движения денег</h2><div class="tbl" id="mv"></div><div class="note" id="note"></div></div>
 <div id="zoom" hidden><img alt=""></div>
 <script>
 (function () {
@@ -53,8 +53,21 @@ img.ph{cursor:zoom-in}img.rc{width:26px;height:26px;object-fit:cover;border-radi
       if (!d.ok) { $('#err').textContent = 'Неверный пароль'; $('#pw').value = ''; try { sessionStorage.removeItem('vsk'); } catch (e) {} return; }
       KEY = key; try { sessionStorage.setItem('vsk', key); } catch (e) {}
       if (location.hash) history.replaceState(null, '', location.pathname);
-      $('#gate').hidden = true; $('#app').hidden = false; render(d.rows || [], d.balances || {});
+      $('#gate').hidden = true; $('#app').hidden = false; render(d.rows || [], d.balances || {}); renderMoves(d.moves || []);
     }).catch(function () { $('#err').textContent = 'Нет связи, попробуй ещё раз'; });
+  }
+  function renderMoves(mv) {
+    if (!mv.length) { $('#mv').innerHTML = '<div class="empty">Передач и оплат пока нет</div>'; return; }
+    var tr = 0, ex = 0;
+    $('#mv').innerHTML = '<table style="min-width:760px"><thead><tr><th>Дата</th><th>Тип</th><th>Кто</th><th>Кому / за что</th><th class="n">Сумма</th><th>Чек</th><th>Внёс</th></tr></thead><tbody>' +
+      mv.map(function (m) {
+        if (m.type === 'transfer') tr += m.amount; else ex += m.amount;
+        return '<tr><td>' + esc(m.date) + '</td><td>' + (m.type === 'transfer' ? '💸 Передал' : '🧾 Оплатил') + '</td><td>' + esc(m.from) + '</td><td>' + esc(m.type === 'transfer' ? m.to : m.note) + (m.raw ? '<div class="sub">ввод: «' + esc(m.raw) + '»</div>' : '') + '</td>' +
+          '<td class="n">$' + fmt(m.amount) + '</td><td>' + tgImg(m.photo, 'rc') + '</td><td class="sub">' + esc(m.user) + '</td></tr>';
+      }).join('') + '</tbody><tfoot><tr><td colspan="4">Итого: передачи $' + fmt(tr) + ' · оплаты $' + fmt(ex) + '</td><td class="n">$' + fmt(tr + ex) + '</td><td colspan="2"></td></tr></tfoot></table>';
+    document.querySelectorAll('#mv img[data-tg]').forEach(function (im) {
+      fetch(API + '?action=photo&key=' + encodeURIComponent(KEY) + '&f=' + encodeURIComponent(im.dataset.tg)).then(function (r) { return r.json(); }).then(function (d) { if (d.ok && d.data) im.src = d.data; }).catch(function () {});
+    });
   }
   function tgImg(fid, cls) { return fid ? '<img class="' + cls + '" alt="" data-tg="' + esc(fid) + '">' : ''; }
   function render(rows, bal) {
@@ -65,7 +78,7 @@ img.ph{cursor:zoom-in}img.rc{width:26px;height:26px;object-fit:cover;border-radi
     var k = [['Заявок', rows.length], ['В работе', cnt('new') + cnt('contacted')], ['Продано', cnt('sold')], ['Отказ', cnt('refused')], ['Продажи', '$' + fmt(tot.sell)], ['Закупка', '¥' + fmt(tot.buy)]];
     $('#kpi').innerHTML = k.map(function (x) { return '<div><small>' + x[0] + '</small><b>' + x[1] + '</b></div>'; }).join('') + '<div id="pf" hidden><small>≈ Прибыль</small><b></b></div>';
     var names = Object.keys(bal);
-    $('#cash').innerHTML = names.map(function (n) { return '<div><small>💼 На руках · ' + esc(n) + '</small><b>$' + fmt(bal[n]) + '</b></div>'; }).join('') +
+    $('#cash').innerHTML = names.map(function (n) { return '<div><small>💼 На руках · ' + esc(n) + '</small><b>' + (bal[n] < 0 ? '−$' + fmt(-bal[n]) : '$' + fmt(bal[n])) + '</b></div>'; }).join('') +
       '<div><small>Получено всего</small><b>$' + fmt(tot.adv + tot.pay) + '</b></div><div><small>Ждём от клиентов</small><b>$' + fmt(Math.max(0, tot.sell - tot.adv - tot.pay)) + '</b></div>';
     if (!rows.length) { $('#tbl').innerHTML = '<div class="empty">Заявок пока нет</div>'; return; }
     var money = function (v, by, ph) { return v == null ? '' : (v ? '$' + fmt(v) : '—') + (by ? '<div class="sub">' + esc(by) + tgImg(ph, 'rc') + '</div>' : ''); };
@@ -82,7 +95,7 @@ img.ph{cursor:zoom-in}img.rc{width:26px;height:26px;object-fit:cover;border-radi
           '<td class="n pf" data-s="' + (r.sell_usd || 0) + '" data-b="' + (r.buy_cny || 0) + '"' + (r.profit_usd != null ? ' data-p="' + r.profit_usd + '"' : '') + (r.rate ? ' title="курс на момент продажи: 1 ¥ = $' + r.rate.toFixed(4) + '"' : '') + '></td>' +
           '<td class="sub" style="max-width:220px">' + esc(r.comment) + '</td></tr>';
       }).join('') + '</tbody><tfoot><tr><td colspan="7">Итого</td><td class="n">¥' + fmt(tot.buy) + '</td><td class="n">$' + fmt(tot.sell) + '</td><td class="n">$' + fmt(tot.adv) + '</td><td class="n">$' + fmt(tot.pay) + '</td><td class="n" id="pft"></td><td></td></tr></tfoot></table>';
-    document.querySelectorAll('img[data-tg]').forEach(function (im) {
+    document.querySelectorAll('#tbl img[data-tg]').forEach(function (im) {
       fetch(API + '?action=photo&key=' + encodeURIComponent(KEY) + '&f=' + encodeURIComponent(im.dataset.tg)).then(function (r) { return r.json(); }).then(function (d) { if (d.ok && d.data) im.src = d.data; }).catch(function () {});
     });
     var paint = function (rate) {
@@ -93,7 +106,7 @@ img.ph{cursor:zoom-in}img.rc{width:26px;height:26px;object-fit:cover;border-radi
         if (p != null && sv) { td.textContent = sgn(p); td.className = 'n pf ' + (p < 0 ? 'neg' : 'pos'); total += p; any = true; }
       });
       if (any) { $('#pf').hidden = false; $('#pf b').textContent = sgn(total); $('#pft').textContent = sgn(total); }
-      $('#note').textContent = 'Прибыль примерная: юани пересчитаны по курсу на момент ввода цен' + (rate ? ' (сейчас 1 ¥ = $' + rate.toFixed(4) + ')' : '') + ', без доставки и прочих расходов. «На руках» — сумма авансов и расчётов, которые получил каждый.';
+      $('#note').textContent = 'Прибыль примерная: юани пересчитаны по курсу на момент ввода цен' + (rate ? ' (сейчас 1 ¥ = $' + rate.toFixed(4) + ')' : '') + ', без доставки и прочих расходов. «На руках» = полученные авансы и расчёты ± передачи − оплаты.';
     };
     paint(0);
     if (tot.sell && tot.buy) fetch('https://open.er-api.com/v6/latest/CNY').then(function (r) { return r.json(); }).then(function (x) { paint(x && x.rates && x.rates.USD || 0); }).catch(function () {});

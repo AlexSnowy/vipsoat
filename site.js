@@ -155,3 +155,45 @@ document.addEventListener('keydown', ev => {
 document.addEventListener('click', ev => { if (box.classList.contains('on') && !box.contains(ev.target) && !btn.contains(ev.target)) close(); });
 }
 }
+
+/* фильтр и сортировка каталога */
+(function () {
+  document.querySelectorAll('.flt').forEach(function (bar) {
+    var grid = bar.nextElementSibling; if (!grid || !grid.classList.contains('grid')) return;
+    var none = grid.nextElementSibling && grid.nextElementSibling.classList.contains('fnone') ? grid.nextElementSibling : null;
+    var items = [].slice.call(grid.querySelectorAll('.item'));
+    var sortSel = bar.querySelector('[data-sort]');
+    var fs = [].slice.call(bar.querySelectorAll('[data-f]'));
+    var cnt = bar.querySelector('.fcount b'), reset = bar.querySelector('.freset');
+    function apply() {
+      var key = sortSel.value, n = 0, active = !!key;
+      var list = items.slice();
+      if (key) list.sort(function (a, b) { return parseFloat(b.dataset[key]) - parseFloat(a.dataset[key]); });
+      else list.sort(function (a, b) { return a.dataset.i - b.dataset.i; });
+      fs.forEach(function (s) { s.classList.toggle('on', !!s.value); if (s.value) active = true; });
+      sortSel.classList.toggle('on', !!key);
+      list.forEach(function (it) {
+        var ok = fs.every(function (s) { return !s.value || it.getAttribute('data-' + s.dataset.f) === s.value; });
+        it.hidden = !ok; if (ok) n++;
+        grid.appendChild(it);
+      });
+      cnt.textContent = n; reset.hidden = !active;
+      if (none) none.hidden = n > 0;
+      try { var q = {}; if (key) q.s = key; fs.forEach(function (s) { if (s.value) q[s.dataset.f] = s.value; });
+        var h = Object.keys(q).map(function (k) { return k + '=' + q[k]; }).join('&');
+        history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch (_) {}
+    }
+    bar.addEventListener('change', function (ev) {
+      apply();
+      try { if (window.ym) ym(window.YM_ID, 'reachGoal', 'filter_use'); } catch (_) {}
+    });
+    reset.addEventListener('click', function () { sortSel.value = ''; fs.forEach(function (s) { s.value = ''; }); apply(); });
+    // восстановить фильтр из адреса (#s=p&mt=steel)
+    if (location.hash.length > 2) {
+      var q = {}; location.hash.slice(1).split('&').forEach(function (kv) { var a = kv.split('='); q[a[0]] = decodeURIComponent(a[1] || ''); });
+      if (q.s && sortSel.querySelector('option[value="' + q.s + '"]')) sortSel.value = q.s;
+      fs.forEach(function (s) { var v = q[s.dataset.f]; if (v && s.querySelector('option[value="' + v + '"]')) s.value = v; });
+      apply();
+    }
+  });
+})();

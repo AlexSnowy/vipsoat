@@ -196,3 +196,17 @@ header .callbtn{white-space:nowrap}
 .madeby a:hover{transform:translateY(-2px);border-color:#c98a00;box-shadow:0 10px 30px -10px rgba(201,138,0,.5)}
 @keyframes mbShine{0%{background-position:100% 0,0 0}55%,100%{background-position:0% 0,0 0}}
 @media(prefers-reduced-motion:reduce){.madeby b{animation:none}}
+/* фильтр каталога */
+.flt{margin:0 0 22px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.fsel{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.flt label{display:flex;flex-direction:column;gap:5px;min-width:0}
+.flt label span{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
+.flt select{appearance:none;-webkit-appearance:none;width:100%;min-width:0;padding:10px 30px 10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23999' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 12px center;color:var(--ink);font:inherit;font-size:14px;cursor:pointer;text-overflow:ellipsis}
+.flt select:hover,.flt select:focus{border-color:var(--plat);outline:none}
+.flt select.on{border-color:var(--plat);box-shadow:0 0 0 1px var(--plat) inset}
+.fft{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;font-size:14px;color:var(--mute)}
+.fft b{color:var(--ink)}
+.freset{border:1px solid var(--line);border-radius:99px;background:transparent;color:var(--ink);font:inherit;font-size:13px;padding:6px 14px;cursor:pointer}.freset:hover{border-color:var(--plat)}
+.fnone{text-align:center;padding:30px 10px;color:var(--mute)}.fnone .btn{margin-top:12px}
+.grid>.item[hidden]{display:none}
+@media(max-width:600px){.fsel{grid-template-columns:repeat(2,minmax(0,1fr))}.flt{padding:12px}}

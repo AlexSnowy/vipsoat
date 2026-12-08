@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>VipSoat · stat</title>
+<style>
+:root{--bg:#f4f3ef;--card:#fff;--ink:#16181a;--mute:#6f7377;--line:#e3e1da;--em:#1d5c45;--red:#a33a2e;--gold:#a8853a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding:28px max(4vw,14px) 60px}
+h1{font:500 30px/1.1 Georgia,"Times New Roman",serif;letter-spacing:.04em;margin:0 0 18px}
+#gate{min-height:80vh;display:grid;place-items:center}
+#gate input{width:220px;padding:14px 16px;border:1px solid var(--line);border-radius:10px;font-size:18px;text-align:center;letter-spacing:.3em;background:var(--card);outline:none}
+#gate input:focus{border-color:var(--em)}#gate .err{color:var(--red);text-align:center;height:20px;margin-top:8px;font-size:13px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:18px}
+.kpi div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font-size:22px;font-weight:600;margin-top:2px}.kpi small{color:var(--mute);font-size:12px}
+.tbl{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:auto}
+table{border-collapse:collapse;width:100%;min-width:820px}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:12px;color:var(--mute);font-weight:500;text-transform:uppercase;letter-spacing:.06em;background:#faf9f6;position:sticky;top:0}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}th.n{text-align:right}
+tr:last-child td{border-bottom:0}
+img.ph{width:64px;height:48px;object-fit:cover;border-radius:6px;background:#eee;display:block}
+.st{display:inline-block;padding:3px 9px;border-radius:20px;font-size:12px;white-space:nowrap;background:#eef0f2}
+.st.sold{background:#e3f0ea;color:var(--em)}.st.refused{background:#f6e6e3;color:var(--red)}.st.contacted{background:#f5efe1;color:#8a6a24}
+.cl{font-size:13px;color:var(--mute)}a{color:inherit}
+.note{color:var(--mute);font-size:12px;margin-top:10px}
+.empty{padding:40px;text-align:center;color:var(--mute)}
+</style></head>
+<body>
+<div id="gate"><div><input id="pw" type="password" inputmode="numeric" autocomplete="off" aria-label="Пароль" autofocus><div class="err" id="err"></div></div></div>
+<div class="wrap" id="app" hidden><h1>VipSoat · продажи</h1><div class="kpi" id="kpi"></div><div class="tbl" id="tbl"></div><div class="note" id="note"></div></div>
+<script>
+(function () {
+  var API = 'https://script.google.com/macros/s/AKfycbyqtSHsKBJHsiu1STWk5L7wIPznN38LWU-e9eWZeMnDxTBin3qIugT3JlYgHsW4pxkrNw/exec';
+  var ST = { new: 'Новая', contacted: 'Связались', sold: 'Продано', refused: 'Отказ' };
+  var $ = function (s) { return document.querySelector(s); };
+  var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var fmt = function (n) { return Math.round(n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '); };
+  function load(key) {
+    $('#err').textContent = '…';
+    fetch(API + '?action=stat&key=' + encodeURIComponent(key)).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.ok) { $('#err').textContent = 'Неверный пароль'; $('#pw').value = ''; try { sessionStorage.removeItem('vsk'); } catch (e) {} return; }
+      try { sessionStorage.setItem('vsk', key); } catch (e) {}
+      if (location.hash) history.replaceState(null, '', location.pathname);
+      $('#gate').hidden = true; $('#app').hidden = false; render(d.rows || []);
+    }).catch(function () { $('#err').textContent = 'Нет связи, попробуй ещё раз'; });
+  }
+  function render(rows) {
+    var sold = rows.filter(function (r) { return r.status === 'sold'; });
+    var sumUsd = sold.reduce(function (a, r) { return a + (r.sell_usd || 0); }, 0);
+    var sumCny = sold.reduce(function (a, r) { return a + (r.buy_cny || 0); }, 0);
+    var cnt = function (s) { return rows.filter(function (r) { return r.status === s; }).length; };
+    var k = [['Заявок', rows.length], ['В работе', cnt('new') + cnt('contacted')], ['Продано', sold.length], ['Отказ', cnt('refused')], ['Продажи', '$' + fmt(sumUsd)], ['Закупка', '¥' + fmt(sumCny)]];
+    $('#kpi').innerHTML = k.map(function (x) { return '<div><small>' + x[0] + '</small><b>' + x[1] + '</b></div>'; }).join('') + '<div id="pf" hidden><small>≈ Прибыль</small><b></b></div>';
+    if (!rows.length) { $('#tbl').innerHTML = '<div class="empty">Заявок пока нет</div>'; return; }
+    $('#tbl').innerHTML = '<table><thead><tr><th>Фото</th><th>Дата</th><th>#</th><th>Модель</th><th>Клиент</th><th>Статус</th><th class="n">Покупка ¥</th><th class="n">Продажа $</th></tr></thead><tbody>' +
+      rows.map(function (r) {
+        return '<tr><td>' + (r.photo ? '<img class="ph" loading="lazy" src="' + esc(r.photo) + '" alt="" onerror="this.onerror=null;this.src=this.src.replace(/\\.jpg$/,\'-600.webp\')">' : '') + '</td>' +
+          '<td>' + esc(r.date) + '</td><td>' + esc(r.id) + '</td>' +
+          '<td>' + (r.page ? '<a href="' + esc(r.page) + '" target="_blank" rel="noopener">' + esc(r.model || '—') + '</a>' : esc(r.model || '—')) + '</td>' +
+          '<td>' + esc(r.name) + '<div class="cl">' + esc(r.phone) + '</div></td>' +
+          '<td><span class="st ' + esc(r.status) + '">' + (ST[r.status] || esc(r.status)) + '</span></td>' +
+          '<td class="n">' + (r.buy_cny ? '¥' + fmt(r.buy_cny) : '') + '</td><td class="n">' + (r.sell_usd ? '$' + fmt(r.sell_usd) : '') + '</td></tr>';
+      }).join('') + '</tbody></table>';
+    if (sumUsd && sumCny) fetch('https://open.er-api.com/v6/latest/CNY').then(function (r) { return r.json(); }).then(function (x) {
+      var rate = x && x.rates && x.rates.USD; if (!rate) return;
+      $('#pf').hidden = false; $('#pf b').textContent = '$' + fmt(sumUsd - sumCny * rate);
+      $('#note').textContent = 'Прибыль примерная: юани пересчитаны по текущему курсу 1 ¥ = $' + rate.toFixed(4) + ', без доставки и прочих расходов.';
+    }).catch(function () {});
+  }
+  $('#pw').addEventListener('keydown', function (e) { if (e.key === 'Enter' && this.value.trim()) load(this.value.trim()); });
+  var h = decodeURIComponent((location.hash || '').slice(1)), s = null;
+  try { s = sessionStorage.getItem('vsk'); } catch (e) {}
+  if (h) load(h); else if (s) load(s);
+})();
+</script>
+</body></html>

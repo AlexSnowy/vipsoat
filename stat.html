@@ -61,7 +61,7 @@ img.ph{cursor:zoom-in}img.rc{width:26px;height:26px;object-fit:cover;border-radi
     var tr = 0, ex = 0;
     $('#mv').innerHTML = '<table style="min-width:760px"><thead><tr><th>Дата</th><th>Тип</th><th>Кто</th><th>Кому / за что</th><th class="n">Сумма</th><th>Чек</th><th>Внёс</th></tr></thead><tbody>' +
       mv.map(function (m) {
-        var ok = m.status === 'yes', stl = ok ? '' : m.status === 'no' ? '<div class="sub">❌ отклонено</div>' : '<div class="sub">⏳ ждёт подтверждения</div>';
+        var ok = m.status === 'yes', stl = ok ? (m.type === 'expense' ? '<div class="sub">' + (m.seen.indexOf('yes') === 0 ? '👀 ' + esc(m.from === 'Александр' ? 'Иброхим' : 'Александр') + ' ознакомился' : '👀 ждёт ознакомления') + '</div>' : '') : m.status === 'no' ? '<div class="sub">❌ отклонено</div>' : '<div class="sub">⏳ ждёт подтверждения</div>';
         if (ok) { if (m.type === 'transfer') tr += m.amount; else ex += m.amount; }
         return '<tr' + (ok ? '' : ' style="opacity:.55"') + '><td>' + esc(m.date) + '</td><td>' + (m.type === 'transfer' ? '💸 Передал' : '🧾 Оплатил') + '</td><td>' + esc(m.from) + '</td><td>' + esc(m.type === 'transfer' ? m.to : m.note) + (m.raw ? '<div class="sub">ввод: «' + esc(m.raw) + '»</div>' : '') + '</td>' +
           '<td class="n">$' + fmt(m.amount) + stl + '</td><td>' + tgImg(m.photo, 'rc') + '</td><td class="sub">' + esc(m.user) + '</td></tr>';

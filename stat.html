@@ -33,6 +33,7 @@ img.ph{width:64px;height:48px;object-fit:cover;border-radius:6px;background:#eee
 <script>
 (function () {
   var API = 'https://script.google.com/macros/s/AKfycbyqtSHsKBJHsiu1STWk5L7wIPznN38LWU-e9eWZeMnDxTBin3qIugT3JlYgHsW4pxkrNw/exec';
+  var KEY = '';
   var ST = { new: 'Новая', contacted: 'Связались', sold: 'Продано', refused: 'Отказ' };
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -41,7 +42,7 @@ img.ph{width:64px;height:48px;object-fit:cover;border-radius:6px;background:#eee
     $('#err').textContent = '…';
     fetch(API + '?action=stat&key=' + encodeURIComponent(key)).then(function (r) { return r.json(); }).then(function (d) {
       if (!d.ok) { $('#err').textContent = 'Неверный пароль'; $('#pw').value = ''; try { sessionStorage.removeItem('vsk'); } catch (e) {} return; }
-      try { sessionStorage.setItem('vsk', key); } catch (e) {}
+      KEY = key; try { sessionStorage.setItem('vsk', key); } catch (e) {}
       if (location.hash) history.replaceState(null, '', location.pathname);
       $('#gate').hidden = true; $('#app').hidden = false; render(d.rows || []);
     }).catch(function () { $('#err').textContent = 'Нет связи, попробуй ещё раз'; });
@@ -56,13 +57,17 @@ img.ph{width:64px;height:48px;object-fit:cover;border-radius:6px;background:#eee
     if (!rows.length) { $('#tbl').innerHTML = '<div class="empty">Заявок пока нет</div>'; return; }
     $('#tbl').innerHTML = '<table><thead><tr><th>Фото</th><th>Дата</th><th>#</th><th>Модель</th><th>Клиент</th><th>Статус</th><th class="n">Покупка ¥</th><th class="n">Продажа $</th></tr></thead><tbody>' +
       rows.map(function (r) {
-        return '<tr><td>' + (r.photo ? '<img class="ph" loading="lazy" src="' + esc(r.photo) + '" alt="" onerror="this.onerror=null;this.src=this.src.replace(/\\.jpg$/,\'-600.webp\')">' : '') + '</td>' +
+        var ph = !r.photo ? '' : /^https:/.test(r.photo) ? '<img class="ph" loading="lazy" src="' + esc(r.photo) + '" alt="" onerror="this.onerror=null;this.src=this.src.replace(/\\.jpg$/,\'-600.webp\')">' : '<img class="ph" alt="" data-tg="' + esc(r.photo) + '">';
+        return '<tr><td>' + ph + '</td>' +
           '<td>' + esc(r.date) + '</td><td>' + esc(r.id) + '</td>' +
           '<td>' + (r.page ? '<a href="' + esc(r.page) + '" target="_blank" rel="noopener">' + esc(r.model || '—') + '</a>' : esc(r.model || '—')) + '</td>' +
           '<td>' + esc(r.name) + '<div class="cl">' + esc(r.phone) + '</div></td>' +
           '<td><span class="st ' + esc(r.status) + '">' + (ST[r.status] || esc(r.status)) + '</span></td>' +
           '<td class="n">' + (r.buy_cny ? '¥' + fmt(r.buy_cny) : '') + '</td><td class="n">' + (r.sell_usd ? '$' + fmt(r.sell_usd) : '') + '</td></tr>';
       }).join('') + '</tbody></table>';
+    document.querySelectorAll('img[data-tg]').forEach(function (im) {
+      fetch(API + '?action=photo&key=' + encodeURIComponent(KEY) + '&f=' + encodeURIComponent(im.dataset.tg)).then(function (r) { return r.json(); }).then(function (d) { if (d.ok && d.data) im.src = d.data; }).catch(function () {});
+    });
     if (sumUsd && sumCny) fetch('https://open.er-api.com/v6/latest/CNY').then(function (r) { return r.json(); }).then(function (x) {
       var rate = x && x.rates && x.rates.USD; if (!rate) return;
       $('#pf').hidden = false; $('#pf b').textContent = '$' + fmt(sumUsd - sumCny * rate);

@@ -166,12 +166,11 @@ document.addEventListener('click', ev => { if (box.classList.contains('on') && !
     var fs = [].slice.call(bar.querySelectorAll('[data-f]'));
     var cnt = bar.querySelector('.fcount b'), reset = bar.querySelector('.freset');
     function apply() {
-      var key = sortSel.value, n = 0, active = !!key;
+      var key = sortSel.value || 'h', n = 0, active = key !== 'h';
       var list = items.slice();
-      if (key) list.sort(function (a, b) { return parseFloat(b.dataset[key]) - parseFloat(a.dataset[key]); });
-      else list.sort(function (a, b) { return a.dataset.i - b.dataset.i; });
+      list.sort(function (a, b) { return (parseFloat(b.dataset[key]) - parseFloat(a.dataset[key])) || (a.dataset.i - b.dataset.i); });
       fs.forEach(function (s) { s.classList.toggle('on', !!s.value); if (s.value) active = true; });
-      sortSel.classList.toggle('on', !!key);
+      sortSel.classList.toggle('on', key !== 'h');
       list.forEach(function (it) {
         var ok = fs.every(function (s) { return !s.value || it.getAttribute('data-' + s.dataset.f) === s.value; });
         it.hidden = !ok; if (ok) n++;
@@ -179,7 +178,7 @@ document.addEventListener('click', ev => { if (box.classList.contains('on') && !
       });
       cnt.textContent = n; reset.hidden = !active;
       if (none) none.hidden = n > 0;
-      try { var q = {}; if (key) q.s = key; fs.forEach(function (s) { if (s.value) q[s.dataset.f] = s.value; });
+      try { var q = {}; if (key !== 'h') q.s = key; fs.forEach(function (s) { if (s.value) q[s.dataset.f] = s.value; });
         var h = Object.keys(q).map(function (k) { return k + '=' + q[k]; }).join('&');
         history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch (_) {}
     }
@@ -187,7 +186,7 @@ document.addEventListener('click', ev => { if (box.classList.contains('on') && !
       apply();
       try { if (window.ym) ym(window.YM_ID, 'reachGoal', 'filter_use'); } catch (_) {}
     });
-    reset.addEventListener('click', function () { sortSel.value = ''; fs.forEach(function (s) { s.value = ''; }); apply(); });
+    reset.addEventListener('click', function () { sortSel.value = 'h'; fs.forEach(function (s) { s.value = ''; }); apply(); });
     // восстановить фильтр из адреса (#s=p&mt=steel)
     if (location.hash.length > 2) {
       var q = {}; location.hash.slice(1).split('&').forEach(function (kv) { var a = kv.split('='); q[a[0]] = decodeURIComponent(a[1] || ''); });
@@ -196,4 +195,31 @@ document.addEventListener('click', ev => { if (box.classList.contains('on') && !
       apply();
     }
   });
+})();
+
+/* карусель «Самые продаваемые» в арке */
+(function () {
+  var box = document.querySelector('.hc'); if (!box) return;
+  var sl = [].slice.call(box.querySelectorAll('.hs')); if (sl.length < 2) return;
+  var bar = box.querySelector('.hd'), i = 0, timer = null, resume = null, STEP = 3000, PAUSE = 10000;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function show(n) {
+    sl[i].classList.remove('on'); sl[i].setAttribute('aria-hidden', 'true'); sl[i].tabIndex = -1;
+    i = (n + sl.length) % sl.length;
+    var a = sl[i], img = a.querySelector('img'); if (img && img.loading === 'lazy') img.loading = 'eager';
+    var nx = sl[(i + 1) % sl.length].querySelector('img'); if (nx && nx.loading === 'lazy') nx.loading = 'eager';
+    a.classList.add('on'); a.removeAttribute('aria-hidden'); a.removeAttribute('tabindex');
+  }
+  function runBar(ms) { if (!bar) return; bar.classList.remove('run'); void bar.offsetWidth; bar.style.setProperty('--hcT', ms + 'ms'); bar.classList.add('run'); }
+  function start() { stop(); if (reduce) return; runBar(STEP); timer = setInterval(function () { show(i + 1); runBar(STEP); }, STEP); }
+  function stop() { clearInterval(timer); timer = null; clearTimeout(resume); resume = null; if (bar) bar.classList.remove('run'); }
+  function manual(d) { show(i + d); stop(); if (!reduce) { runBar(PAUSE); resume = setTimeout(function () { resume = null; show(i + 1); start(); }, PAUSE); } }
+  box.querySelector('.hp').addEventListener('click', function (e) { e.preventDefault(); manual(-1); });
+  box.querySelector('.hx').addEventListener('click', function (e) { e.preventDefault(); manual(1); });
+  // свайп на телефоне
+  var x0 = null;
+  box.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+  box.addEventListener('touchend', function (e) { if (x0 === null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 40) manual(dx < 0 ? 1 : -1); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); else start(); });
+  start();
 })();

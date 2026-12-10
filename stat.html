@@ -11,7 +11,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system
 h1{font:500 30px/1.1 Georgia,"Times New Roman",serif;letter-spacing:.04em;margin:0 0 18px}
 #gate{min-height:80vh;display:grid;place-items:center}
 #gate input{width:220px;padding:14px 16px;border:1px solid var(--line);border-radius:10px;font-size:18px;text-align:center;letter-spacing:.3em;background:var(--card);outline:none}
-#gate input:focus{border-color:var(--em)}#gate .err{color:var(--red);text-align:center;height:20px;margin-top:8px;font-size:13px}
+#gate input:focus{border-color:var(--em)}#gate form{display:flex;flex-direction:column;align-items:center;gap:12px}#gate button{width:220px;padding:14px 16px;border:0;border-radius:10px;font-size:16px;font-weight:600;background:var(--em);color:#fff;cursor:pointer}#gate button:active{opacity:.8}#gate .err{color:var(--red);text-align:center;height:20px;margin-top:8px;font-size:13px}
 .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
 .kpi div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 .kpi b{display:block;font-size:22px;font-weight:600;margin-top:2px}.kpi small{color:var(--mute);font-size:12px}
@@ -35,7 +35,7 @@ img.ph{cursor:zoom-in}img.rc{width:26px;height:26px;object-fit:cover;border-radi
 #zoom img{max-width:94vw;max-height:94vh;border-radius:8px;background:#222;min-width:60px;min-height:60px;object-fit:contain}
 </style></head>
 <body>
-<div id="gate"><div><input id="pw" type="password" inputmode="numeric" autocomplete="off" aria-label="Пароль" autofocus><div class="err" id="err"></div></div></div>
+<div id="gate"><form id="gf" autocomplete="off"><input id="pw" type="password" inputmode="numeric" enterkeyhint="go" autocomplete="off" aria-label="Пароль" autofocus><button id="go" type="submit">Войти</button><div class="err" id="err"></div></form></div>
 <div class="wrap" id="app" hidden><h1>VipSoat · продажи</h1><div class="kpi" id="kpi"></div><div class="kpi cash" id="cash"></div><div class="tbl" id="tbl"></div><h2 style="font:500 22px Georgia,serif;margin:28px 0 0">Движения денег</h2><div class="tbl" id="mv"></div><div class="note" id="note"></div></div>
 <div id="zoom" hidden><img alt=""></div>
 <script>
@@ -128,7 +128,7 @@ img.ph{cursor:zoom-in}img.rc{width:26px;height:26px;object-fit:cover;border-radi
     }).catch(function () {});
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') $('#zoom').hidden = true; });
-  $('#pw').addEventListener('keydown', function (e) { if (e.key === 'Enter' && this.value.trim()) load(this.value.trim()); });
+  $('#gf').addEventListener('submit', function (e) { e.preventDefault(); var v = $('#pw').value.trim(); if (v) load(v); else $('#pw').focus(); });
   var h = decodeURIComponent((location.hash || '').slice(1)), s = null;
   try { s = sessionStorage.getItem('vsk'); } catch (e) {}
   if (h) load(h); else if (s) load(s);

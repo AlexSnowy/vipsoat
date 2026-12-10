@@ -254,3 +254,16 @@ document.addEventListener('click', ev => { if (box.classList.contains('on') && !
   var s = document.querySelector('[data-search]'); if (s) s.addEventListener('click', function () { set(false); });
   window.addEventListener('resize', function () { if (window.innerWidth > 1140) set(false); });
 })();
+
+// IWC в меню на страницах, собранных до появления бренда
+(() => {
+  document.querySelectorAll('header .links, #mbox nav, footer .fl').forEach(box => {
+    if (box.querySelector('a[href$="iwc"]')) return;
+    const ap = box.querySelector('a[href$="audemars-piguet"]');
+    if (!ap) return;
+    const a = ap.cloneNode(false);
+    a.href = ap.getAttribute('href').replace(/audemars-piguet$/, 'iwc');
+    a.textContent = 'IWC';
+    ap.after(a);
+  });
+})();

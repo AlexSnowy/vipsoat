@@ -17,20 +17,24 @@ function pickPhoto(el) {
   const m = src.match(/([^\/]+?)-(?:600|1400|160)\.webp/);
   return m ? m[1] : '';
 }
+const [refLabel, choiceLabel, help, replica, restored, terms] = ({"ru": ["Модель для сравнения", "Какой вариант интересует?", "Нужна консультация", "Реплика", "Восстановленный оригинал", "Цена и наличие по запросу. Предоплата при заказе, остаток при получении."], "uz": ["Taqqoslash uchun model", "Qaysi variant sizni qiziqtiradi?", "Maslahat kerak", "Replika", "Qayta tiklangan original", "Narx va mavjudlik so‘rov bo‘yicha. Buyurtmada avans, qoldiq soatni olganda."], "en": ["Reference model", "Which version interests you?", "Help me choose", "Replica", "Restored original", "Price and availability on request. Deposit on order, balance on receipt."]})[LANG.slice(0,2)];
 function openLead(model) {
   $('#fBox').innerHTML = `<button class="x" data-close aria-label="${esc(L.close)}">×</button>
   <form id="lf" novalidate><h2>${esc(L.fT)}</h2><p>${esc(L.fP)}</p>
   <label for="fmodel">${esc(L.fModel)}</label><input id="fmodel" value="${esc(model)}" placeholder="${esc(L.fModelPh)}">
+  <label for="fvariant">${esc(choiceLabel)}</label>
+  <select id="fvariant">${[help,replica,restored].map(v => `<option>${esc(v)}</option>`).join('')}</select>
+  <p class="vs-small">${esc(terms)}</p>
   <label for="fname">${esc(L.fName)}</label><input id="fname" autocomplete="name" required>
   <label for="fphone">${esc(L.fPhone)}</label><input id="fphone" type="tel" inputmode="tel" autocomplete="tel" value="+998 " required>
   <button class="btn" type="submit" id="fsend">${esc(L.send)}</button><div class="err" id="ferr" role="alert"></div></form>`;
   $('#fModal').classList.add('on');
-  setTimeout(() => $(model ? '#fname' : '#fmodel').focus(), 50);
+  setTimeout(() => $(model ? '#fvariant' : '#fmodel').focus(), 50);
   $('#lf').addEventListener('submit', submitLead);
 }
 async function submitLead(ev) {
   ev.preventDefault();
-  const name = $('#fname').value.trim(), phone = $('#fphone').value.trim(), model = $('#fmodel').value.trim();
+  const name = $('#fname').value.trim(), phone = $('#fphone').value.trim(), variant = $('#fvariant').value, model = [$('#fmodel').value.trim(), variant].filter(Boolean).join(' · ');
   if (!name) { $('#ferr').textContent = L.eName; return; }
   if (phone.replace(/\D/g, '').length < 9) { $('#ferr').textContent = L.ePhone; return; }
   const b = $('#fsend'); b.disabled = true; b.textContent = L.sending; $('#ferr').textContent = '';
@@ -44,7 +48,7 @@ async function submitLead(ev) {
     const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ name, phone, model, lang: LANG, page: location.href, photo: leadPhoto && model ? 'https://vipsoat.uz/' + leadPhoto + '.jpg' : '', photo2: leadPhoto && model ? 'https://vipsoat.uz/' + leadPhoto + '-1400.webp' : '', ...geo }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.ok) throw new Error('send');
-    $('#fBox').innerHTML = `<button class="x" data-close aria-label="${esc(L.close)}">×</button><div class="done"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 5 5 9-10"/></svg></div><h2>${esc(L.okT)}</h2><p>${esc(L.okP)}</p><button class="btn ghost" data-close>${esc(L.close)}</button></div>`;
+    $('#fBox').innerHTML = `<button class="x" data-close aria-label="${esc(L.close)}">×</button><div class="done"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 5 5 9-10"/></svg></div><h2>${esc(L.okT)}</h2><p>${esc(L.okP)}</p><p>${esc(model)}</p><button class="btn ghost" data-close>${esc(L.close)}</button></div>`;
     try { if (window.ym) ym(window.YM_ID, 'reachGoal', 'lead'); if (window.gtag) gtag('event', 'generate_lead'); } catch (_) {}
   } catch (err) {
     b.disabled = false; b.textContent = L.send;
@@ -134,7 +138,7 @@ function render() {
   const items = rank(IDX.i), shown = showAll ? items : items.slice(0, 8);
   let h = '';
   if (cols.length) h += `<h5>${esc(L.sCols)}</h5>` + cols.map(c => `<a class="r" role="option" href="${path(c.s)}"><span class="ci">${ICO}</span><span class="t"><b>${hl(c.n, toks)}</b>${c.sub ? `<small>${esc(c.sub)}</small>` : ''}</span></a>`).join('');
-  if (items.length) h += `<h5>${esc(L.sModels)} · ${items.length}</h5>` + shown.map(i => `<a class="r" role="option" href="${path(i.s)}"><img src="${i.m}" alt="" loading="lazy" width="54" height="41"><span class="t"><b>${hl(i.n, toks)}</b><small>${esc(i.b)} · ${hl(i.r, toks)}</small></span></a>`).join('');
+  if (items.length) h += `<h5>${esc(L.sModels)} · ${items.length}</h5>` + shown.map(i => `<a class="r" role="option" href="${path(i.s)}"><img src="${i.m}" alt="" loading="lazy" width="54" height="41"><span class="t"><b>${hl(i.n, toks)}</b><small>${esc(i.b)} · ${hl(i.r, toks)} · ${esc(refLabel)}</small></span></a>`).join('');
   if (items.length > shown.length) h += `<button class="more" type="button" data-more>${esc(L.sAll)} (${items.length})</button>`;
   if (!h) h = `<div class="no">${esc(L.sNo).replace('{q}', esc(inp.value.trim()))}<br><button class="btn" type="button" data-lead="${esc(inp.value.trim())}">${esc(L.ask)}</button></div>`;
   res.innerHTML = h;

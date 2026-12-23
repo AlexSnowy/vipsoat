@@ -256,3 +256,34 @@ header .callbtn{white-space:nowrap}
 @keyframes hdbar{from{width:0}to{width:100%}}
 @media(hover:none){.hn{opacity:.85;width:40px;height:40px;margin-top:-20px}}
 @media(prefers-reduced-motion:reduce){.hc .hs img,.hc .hs.on img{transform:none;transition:none}.hc .hs{transition:none}}
+
+/* Origin, order terms and reference models */
+.vs-kicker,.vs-ref,.cap small{display:block;font:600 11px/1.5 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--em)}
+.vs-kicker{margin-bottom:15px;letter-spacing:.18em}
+.hero h1{font-size:clamp(36px,4.1vw,61px);line-height:1.06;overflow-wrap:anywhere;hyphens:auto;text-wrap:balance}
+.hero .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;border-top:1px solid var(--line);padding-top:20px;margin-top:28px}
+.hero .facts b{white-space:normal;font-size:clamp(21px,1.9vw,28px);line-height:1.12;margin-bottom:6px}
+.hero .facts div{line-height:1.42;font-size:13px}
+.vs-link{display:inline-block;font:600 14px/1.5 var(--sans);text-decoration:underline;text-underline-offset:4px;color:var(--ink)}
+.hero .vs-link{margin-top:21px}
+.vs-note{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 18px;padding:18px 0;border-bottom:1px solid var(--line);font:500 15px/1.55 var(--sans)}
+.vs-model{display:block;border-block:1px solid var(--line);margin:22px 0 14px}
+.vs-model p,.vs-small,.fbox .vs-small{font:400 14px/1.55 var(--sans);color:var(--mute);margin:9px 0 12px}
+.vs-spec{margin:15px 0 23px}
+.vs-spec summary{cursor:pointer;font:600 15px/1.5 var(--sans)}
+.vs-ref{font-size:10px;letter-spacing:.04em;margin:6px 0 10px}
+.cap small{color:inherit;font-size:10px;margin-bottom:4px}
+.vs-guide{max-width:760px;margin:26px 0 34px}
+.vs-guide h2{font-size:clamp(26px,3vw,34px);margin:26px 0 9px;border-top:1px solid var(--line);padding-top:24px}
+.vs-guide p{font:400 17px/1.65 var(--sans);color:var(--mute)}
+.fbox select{display:block;width:100%;font:16px var(--sans);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:10px;min-height:48px}
+@media(max-width:760px){
+ .hero .arch{order:1}
+ .hero .facts{gap:10px}
+ .hero .facts b{font-size:19px;overflow-wrap:anywhere}
+ .hero .facts div{font-size:12px}
+ .hero h1{font-size:clamp(28px,8.5vw,42px)}
+ .hero p.lead{margin:15px 0 20px}
+ .hero .wrap{gap:28px}
+ .vs-ref{letter-spacing:0;font-size:9px}
+}

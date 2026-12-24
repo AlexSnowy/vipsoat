@@ -316,3 +316,26 @@ header .callbtn{white-space:nowrap}
 .brand-detail .official{grid-template-rows:minmax(0,1fr);width:100%}
 .brand-detail .official img{min-height:0;object-fit:contain}
 @media(max-width:760px){.brand-detail .official{width:min(100%,340px)}}
+/* Brand portraits */
+.houses{grid-template-columns:repeat(3,minmax(0,1fr))}
+.house{position:relative;isolation:isolate;overflow:hidden;min-height:214px;background:linear-gradient(112deg,#131815,#19211f);--zoom:100%;--fade:33%;--angle:-13deg}
+.house::before,.house::after{content:"";position:absolute;pointer-events:none;z-index:-1}
+.house::before{height:142%;aspect-ratio:1;top:50%;left:81%;background:var(--portrait) center var(--pos,50%)/var(--zoom) auto no-repeat;filter:saturate(.8) contrast(1.08);opacity:.83;transform:translate(-50%,-50%) rotate(var(--angle));mask-image:radial-gradient(ellipse var(--fade) 57% at center,#000 32%,rgba(0,0,0,.8) 54%,transparent 97%);transition:transform .65s cubic-bezier(.2,.7,.2,1),opacity .4s}
+.house::after{inset:0;background:linear-gradient(90deg,#121714 0%,rgba(18,23,20,.97) 29%,rgba(18,23,20,.79) 51%,rgba(18,23,20,.13) 85%),linear-gradient(0deg,rgba(12,18,16,.72),transparent 46%,rgba(12,18,16,.16))}
+.house>*{position:relative;text-shadow:0 1px 5px #080e0c}
+.house p{max-width:66%;color:#c3ccc8;line-height:1.5;text-wrap:pretty}
+.house h3{max-width:82%}
+.house span{margin-top:auto}
+.house[href$="rolex"]{--portrait:url(rolex-batman-0-600.webp);--zoom:139%;--fade:29%}
+.house[href$="patek-philippe"]{--portrait:url(pp-5711-blue-1-600.webp);--zoom:83%;--fade:31%;--angle:13deg}
+.house[href$="richard-mille"]{--portrait:url(rm-011-ti-1-600.webp);--zoom:116%;--fade:32%;--angle:-8deg}
+.house[href$="audemars-piguet"]{--portrait:url(ap-roc-blue-1-600.webp);--zoom:68%;--pos:0%;--fade:40%;--angle:-16deg}
+.house[href$="iwc"]{--portrait:url(iwc-371605-1-600.webp);--zoom:110%;--fade:26%;--angle:12deg}
+.house[href$="omega"]{--portrait:url(omega-31030425001002-600.webp);--angle:-15deg}
+.house[href$="hublot"]{--portrait:url(hublot-431hxj4290vr-600.webp);--zoom:73%;--angle:13deg}
+.house[href$="jaeger-lecoultre"]{--portrait:url(jaeger-lecoultre-q3868520-600.webp);--zoom:123%;--angle:-15deg}
+.house[href$="cartier"]{--portrait:url(cartier-wssa0029-600.webp);--zoom:112%;--fade:23%;--angle:14deg}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.house:hover::before,.house:focus-visible::before{opacity:1;transform:translate(-50%,-50%) rotate(var(--angle)) scale(1.055)}}
+@media(max-width:960px){.houses{grid-template-columns:repeat(2,minmax(0,1fr))}.houses .house:last-child:nth-child(odd){grid-column:1/-1}}
+@media(max-width:660px){.houses{grid-template-columns:1fr}.house{padding:22px 18px;min-height:192px}.house::before{height:min(134%,75vw);left:82%}.house p{max-width:64%;font-size:13px}.house h3{font-size:24px}}
+@media(prefers-reduced-motion:reduce){.house::before{transition:none}}

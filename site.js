@@ -93,7 +93,7 @@ box.innerHTML = `<div class="sin"><svg width="20" height="20" viewBox="0 0 24 24
 header.appendChild(box);
 const inp = box.querySelector('#sq'), res = box.querySelector('#sres');
 let IDX = null, loading = null, sel = -1, showAll = false;
-const load = () => loading || (loading = fetch('search.json?v=3').then(r => r.json()).then(d => {
+const load = () => loading || (loading = fetch('search.json?v=5').then(r => r.json()).then(d => {
   const prep = (o, txt) => { const h = norm(txt); o._h = h; o._w = h.split(' '); o._c = h.replace(/ /g, ''); o._t = tr(h); return o; };
   d.b.forEach(o => prep(o, o.n + ' ' + o.a));
   d.c.forEach(o => prep(o, o.b + ' ' + o.n + ' ' + o.a));
@@ -181,17 +181,61 @@ document.addEventListener('click', ev => { if (box.classList.contains('on') && !
     var sortSel = bar.querySelector('[data-sort]');
     var fs = [].slice.call(bar.querySelectorAll('[data-f]'));
     var cnt = bar.querySelector('.fcount b'), reset = bar.querySelector('.freset');
+// Count matching watches for each choice while keeping the other filters.
+    var groups = fs.map(function (s) {
+      var key = s.dataset.f;
+      var options = Array.from(s.options).map(function (opt) {
+        return { el: opt, value: opt.value, label: opt.textContent.replace(/\s*\(\d+\)$/, '') };
+      });
+      return { key: key, select: s, options: options };
+    });
+    var rows = items.map(function (el) {
+      return { el: el, attrs: groups.map(function (g) { return el.dataset[g.key] || 'unknown'; }) };
+    });
+    var lastSort = '';
     function apply() {
       var key = sortSel.value || 'h', n = 0, active = key !== 'h';
-      var list = items.slice();
-      list.sort(function (a, b) { return (parseFloat(b.dataset[key]) - parseFloat(a.dataset[key])) || (a.dataset.i - b.dataset.i); });
-      fs.forEach(function (s) { s.classList.toggle('on', !!s.value); if (s.value) active = true; });
-      sortSel.classList.toggle('on', key !== 'h');
-      list.forEach(function (it) {
-        var ok = fs.every(function (s) { return !s.value || it.getAttribute('data-' + s.dataset.f) === s.value; });
-        it.hidden = !ok; if (ok) n++;
-        grid.appendChild(it);
+      var choices = groups.map(function (g) {
+        g.counts = Object.create(null);
+        var value = g.select.value;
+        g.select.classList.toggle('on', !!value);
+        if (value) active = true;
+        return value;
       });
+      sortSel.classList.toggle('on', key !== 'h');
+      rows.forEach(function (row) {
+        var miss = -1;
+        for (var i=0; i<choices.length; i++) {
+          if (choices[i] && choices[i] !== row.attrs[i]) {
+            if (miss !== -1) { miss = -2; break; }
+            miss = i;
+          }
+        }
+        row.el.hidden = miss !== -1;
+        if (miss === -1) n++;
+        if (miss === -2) return;
+        groups.forEach(function (g, i) {
+          if (miss !== -1 && i !== miss) return;
+          var val = row.attrs[i];
+          g.counts[val] = (g.counts[val] || 0) + 1;
+          g.counts[''] = (g.counts[''] || 0) + 1;
+        });
+      });
+      groups.forEach(function (g) {
+        g.options.forEach(function (o) {
+          var count = g.counts[o.value] || 0;
+          o.el.textContent = o.label + ' (' + count + ')';
+          o.el.disabled = !!o.value && !count && !o.el.selected;
+        });
+      });
+      if (key !== lastSort) {
+        var list = items.slice().sort(function (a,b) {
+          return parseFloat(b.dataset[key]) - parseFloat(a.dataset[key]) || a.dataset.i - b.dataset.i;
+        });
+        list.forEach(function (el,i) { if (grid.children[i] !== el) grid.insertBefore(el,grid.children[i] || null); });
+        lastSort = key;
+      }
+
       cnt.textContent = n; reset.hidden = !active;
       if (none) none.hidden = n > 0;
       try { var q = {}; if (key !== 'h') q.s = key; fs.forEach(function (s) { if (s.value) q[s.dataset.f] = s.value; });
@@ -205,9 +249,9 @@ document.addEventListener('click', ev => { if (box.classList.contains('on') && !
     reset.addEventListener('click', function () { sortSel.value = 'h'; fs.forEach(function (s) { s.value = ''; }); apply(); });
     // восстановить фильтр из адреса (#s=p&mt=steel)
     if (location.hash.length > 2) {
-      var q = {}; location.hash.slice(1).split('&').forEach(function (kv) { var a = kv.split('='); q[a[0]] = decodeURIComponent(a[1] || ''); });
-      if (q.s && sortSel.querySelector('option[value="' + q.s + '"]')) sortSel.value = q.s;
-      fs.forEach(function (s) { var v = q[s.dataset.f]; if (v && s.querySelector('option[value="' + v + '"]')) s.value = v; });
+      var q = {}; location.hash.slice(1).split('&').forEach(function (kv) { var a = kv.split('='); try { q[a[0]] = decodeURIComponent(a[1] || ''); } catch (_) {} });
+      if (q.s && Array.from(sortSel.options).some(function (o) { return o.value === q.s; })) sortSel.value = q.s;
+      fs.forEach(function (s) { var v = q[s.dataset.f]; if (v && Array.from(s.options).some(function (o) { return o.value === v; })) s.value = v; });
       apply();
     }
   });

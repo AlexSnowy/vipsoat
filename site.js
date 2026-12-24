@@ -1,3 +1,143 @@
+// Only structural identifiers and counts. Never send input values or free text.
+const vsMetrics = (() => {
+  const lang = (window.LANG || 'ru').slice(0,2);
+  const code = s => String(s || '').split(/[?#]/)[0].split('/').pop().replace(/^(en|uz)-/,'').replace(/\.html$/,'').replace(/[^a-z0-9-]/gi,'').slice(0,94);
+  const page = code(location.pathname) || 'index';
+  const gallery = document.querySelector('#gal');
+  const sections = Array.from(document.querySelectorAll('main section'));
+  const name = el => {
+    if (!el) return 'page';
+    if (el.closest('header,.sbox')) return el.closest('.sbox') ? 'search' : 'header';
+    if (el.closest('footer')) return 'footer';
+    if (el.closest('.item')) return 'listing';
+    if (el.closest('.faq')) return 'faq';
+    if (el.closest('.vs-model')) return 'description';
+    if (el.closest('article:not(.item)')) return 'article';
+    const s = el.closest('section');
+    if (!s) return 'page';
+    if (s.id) return code(s.id);
+    if (s.querySelector('#gal')) return 'model';
+    if (s.querySelector('.flt')) return 'catalog';
+    return 'block_' + (sections.indexOf(s)+1);
+  };
+  const context = el => {
+    const card = el?.closest('.item');
+    const target = card?.querySelector('a.ph') || el?.closest('a');
+    const id = target && target.origin === location.origin ? code(target.pathname) : gallery ? page : '';
+    return {block_id:name(el), ...(id ? {model_id:id} : {}), ...(card ? {brand_id:card.dataset.bd,card_index:Number(card.dataset.i)+1} : {})};
+  };
+  const goals = new Set(['search_open','filter_use','view_item','photo_view','cta_click','section_engaged','request_open','request_start','telegram_click','generate_lead']);
+  function emit(event, params={}) {
+    if (!/^(www\.)?vipsoat\.uz$/i.test(location.hostname)) return;
+    const data = {site_lang:lang,...params};
+    const ga = {...data};
+    if (data.model_id && ['select_item','view_item','generate_lead'].includes(event))
+      ga.items = [{item_id:data.model_id,...(data.brand_id ? {item_brand:data.brand_id} : {})}];
+    try { window.gtag?.('event',event,ga); } catch {}
+    try {
+      const detail = {VipSoat:{[event]:data}};
+      if (goals.has(event)) window.ym?.(window.YM_ID,'reachGoal',event==='generate_lead'?'lead':event,detail);
+      else window.ym?.(window.YM_ID,'params',detail);
+    } catch {}
+  }
+  let request=null, started=false, sent=false, searchTimer;
+  function step(event,extra={}) {
+    if (!request) return;
+    if (event==='request_start') { if(started)return; started=true; }
+    if (event==='generate_lead')sent=true;
+    emit(event,{...request,...extra});
+  }
+  function closeRequest() {
+    if (request && !sent) step('request_close',{started:started?1:0});
+    request=null;
+  }
+  function results(n) {
+    clearTimeout(searchTimer);
+    if(n!==null) searchTimer=setTimeout(()=>emit(n?'search_results':'search_empty',{result_count:n}),650);
+  }
+  const buttonInfo = (el,info) => ({...info,button_id:info.block_id+'_request',button_index:1+Array.from((el.closest('.item,section,header,footer')||document).querySelectorAll('[data-lead]')).indexOf(el)});
+  function click(el) {
+    if(!el)return;
+    const info=context(el);
+    if (el.matches('[data-lead]')) {
+      request=buttonInfo(el,info);
+      started=sent=false;
+      emit('cta_click',request);
+      step('request_open');
+    } else if (el.matches('a')) {
+      if (/^(t\.me|telegram\.me)$/.test(el.hostname)) emit('telegram_click',info);
+      else if (el.protocol==='tel:')emit('phone_click',info);
+      else if(el.closest('.sres'))emit('search_select',info);
+      else if(el.matches('.house'))emit('brand_select',{brand_id:code(el.pathname)});
+      else if(el.closest('.item,.hs'))emit('select_item',{...info,click_area:el.matches('.ph,.hs')?'image':'title'});
+      else if(el.classList.contains('btn')||el.closest('header,footer')||el.matches('.vs-link'))emit('navigation_click',{...info,destination:el.origin===location.origin?code(el.hash.slice(1)||el.pathname):'external'});
+    } else if(el.matches('[data-more]'))emit('search_expand');
+    else if(el.matches('.freset'))emit('filter_reset');
+  }
+  document.addEventListener('click',e=>click(e.target.closest('a,button,[data-lead]')),true);
+  document.addEventListener('input',e=>{if(e.target.closest('#lf'))step('request_start')},true);
+  document.addEventListener('change',e=>{if(e.target.id==='fvariant')step('request_start')},true);
+  document.addEventListener('toggle',e=>{
+    if(e.target.open&&e.target.matches('details'))emit('details_open',{...context(e.target),detail_index:1+Array.from(document.querySelectorAll('details')).indexOf(e.target)});
+  },true);
+  const modal=document.querySelector('#fModal');
+  if(modal) new MutationObserver(()=>{if(!modal.classList.contains('on'))closeRequest()}).observe(modal,{attributes:true,attributeFilter:['class']});
+  function filters(el,count,fields) {
+    const values={result_count:Number(count),filter_name:el.dataset.f||'sort',filter_value:el.value||'all'};
+    fields.forEach(s=>{if(s.value)values['filter_'+s.dataset.f]=s.value;});
+    emit(el.dataset.f?'filter_use':'sort_use',values);
+  }
+  const seen=new Set(),visible=new Map();
+  const once=(id,event,p)=>{if(!seen.has(id)){seen.add(id);emit(event,p)}};
+  function photo() {
+    if (!gallery || !visible.has(gallery) || document.hidden) return;
+    const index=1+Math.round(gallery.scrollLeft/Math.max(1,gallery.clientWidth));
+    const img=gallery.querySelectorAll('img')[index-1];
+    if(img?.naturalWidth) once('photo'+index,'photo_view',{model_id:page,photo_index:index});
+  }
+  function stop(el) {
+    clearTimeout(visible.get(el));visible.delete(el);
+  }
+  function watch(el) {
+    clearTimeout(visible.get(el));
+    if(document.hidden){visible.set(el,0);return}
+    if(el===gallery) {visible.set(el,0);photo();return}
+    if(el.matches('[data-lead]')) {
+      once(el,'cta_view',buttonInfo(el,context(el)));
+      visible.set(el,0);return;
+    }
+    const block=el.matches('.vs-model')?'description':name(el);
+    const id='block'+sections.indexOf(el)+'_'+block;
+    once(id,'section_view',{block_id:block});
+    visible.set(el,setTimeout(()=>{
+      if(!document.hidden && visible.has(el))once(id+'_8','section_engaged',{block_id:block,seconds:8});
+    },8000));
+  }
+  if ('IntersectionObserver' in window) {
+    const io=new IntersectionObserver(entries=>entries.forEach(e=>{
+      const enough=e.isIntersecting && e.intersectionRect.height>=Math.min(e.boundingClientRect.height*.35,innerHeight*.25);
+      if(enough||e.isIntersecting && e.boundingClientRect.height>innerHeight*2){if(!visible.has(e.target))watch(e.target)}else stop(e.target);
+    }),{threshold:[0,.05,.1,.2,.25,.35,.5,.75,1]});
+    new Set([...sections,...document.querySelectorAll('.vs-model,main article:not(.item),#gal,[data-lead]:not(.item *)')]).forEach(el=>io.observe(el));
+    document.addEventListener('visibilitychange',()=>{for(const el of visible.keys())watch(el)});
+    if(gallery) {
+      once('model','view_item',{model_id:page});
+      let timer;
+      gallery.addEventListener('scroll',()=>{clearTimeout(timer);timer=setTimeout(photo,220)},{passive:true});
+      gallery.addEventListener('load',photo,true);
+    }
+  }
+  let queued=false;
+  function depth(){
+    queued=false;
+    if(document.hidden || document.documentElement.scrollHeight<=innerHeight)return;
+    const pct=100*(scrollY+innerHeight)/document.documentElement.scrollHeight;
+    for(const n of [25,50,75,90,100])if(pct>=n-.1)once('scroll'+n,'scroll_depth',{depth_percent:n});
+  }
+  window.addEventListener('scroll',()=>{if(!queued){queued=true;requestAnimationFrame(depth)}},{passive:true});
+  return {emit,step,results,click,filters};
+})();
+
 // VipSoat: форма заявки и галерея
 {
 const ENDPOINT = 'https://script.google.com/macros/s/AKfycbyqtSHsKBJHsiu1STWk5L7wIPznN38LWU-e9eWZeMnDxTBin3qIugT3JlYgHsW4pxkrNw/exec'; // Google Apps Script: пересылает заявку в Telegram
@@ -20,13 +160,13 @@ function pickPhoto(el) {
 const [refLabel, choiceLabel, help, replica, restored, terms] = ({"ru": ["Модель для сравнения", "Какой вариант интересует?", "Нужна консультация", "Реплика", "Восстановленный оригинал", "Цена и наличие по запросу. Предоплата при заказе, остаток при получении."], "uz": ["Taqqoslash uchun model", "Qaysi variant sizni qiziqtiradi?", "Maslahat kerak", "Replika", "Qayta tiklangan original", "Narx va mavjudlik so‘rov bo‘yicha. Buyurtmada avans, qoldiq soatni olganda."], "en": ["Reference model", "Which version interests you?", "Help me choose", "Replica", "Restored original", "Price and availability on request. Deposit on order, balance on receipt."]})[LANG.slice(0,2)];
 function openLead(model) {
   $('#fBox').innerHTML = `<button class="x" data-close aria-label="${esc(L.close)}">×</button>
-  <form id="lf" novalidate><h2>${esc(L.fT)}</h2><p>${esc(L.fP)}</p>
-  <label for="fmodel">${esc(L.fModel)}</label><input id="fmodel" value="${esc(model)}" placeholder="${esc(L.fModelPh)}">
+  <form class="ym-hide-content" id="lf" novalidate><h2>${esc(L.fT)}</h2><p>${esc(L.fP)}</p>
+  <label for="fmodel">${esc(L.fModel)}</label><input class="ym-disable-keys" id="fmodel" value="${esc(model)}" placeholder="${esc(L.fModelPh)}">
   <label for="fvariant">${esc(choiceLabel)}</label>
-  <select id="fvariant">${[help,replica,restored].map(v => `<option>${esc(v)}</option>`).join('')}</select>
+  <select class="ym-disable-keys" id="fvariant">${[help,replica,restored].map(v => `<option>${esc(v)}</option>`).join('')}</select>
   <p class="vs-small">${esc(terms)}</p>
-  <label for="fname">${esc(L.fName)}</label><input id="fname" autocomplete="name" required>
-  <label for="fphone">${esc(L.fPhone)}</label><input id="fphone" type="tel" inputmode="tel" autocomplete="tel" value="+998 " required>
+  <label for="fname">${esc(L.fName)}</label><input class="ym-disable-keys" id="fname" autocomplete="name" required>
+  <label for="fphone">${esc(L.fPhone)}</label><input class="ym-disable-keys" id="fphone" type="tel" inputmode="tel" autocomplete="tel" value="+998 " required>
   <button class="btn" type="submit" id="fsend">${esc(L.send)}</button><div class="err" id="ferr" role="alert"></div></form>`;
   $('#fModal').classList.add('on');
   setTimeout(() => $(model ? '#fvariant' : '#fmodel').focus(), 50);
@@ -35,9 +175,10 @@ function openLead(model) {
 async function submitLead(ev) {
   ev.preventDefault();
   const name = $('#fname').value.trim(), phone = $('#fphone').value.trim(), variant = $('#fvariant').value, model = [$('#fmodel').value.trim(), variant].filter(Boolean).join(' · ');
-  if (!name) { $('#ferr').textContent = L.eName; return; }
-  if (phone.replace(/\D/g, '').length < 9) { $('#ferr').textContent = L.ePhone; return; }
+  if (!name) { $('#ferr').textContent = L.eName; vsMetrics.step('request_error',{error_code:'name'}); return; }
+  if (phone.replace(/\D/g, '').length < 9) { $('#ferr').textContent = L.ePhone; vsMetrics.step('request_error',{error_code:'phone'}); return; }
   const b = $('#fsend'); b.disabled = true; b.textContent = L.sending; $('#ferr').textContent = '';
+  vsMetrics.step('request_submit');
   let geo = {};
   try {
     const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 2500);
@@ -49,8 +190,9 @@ async function submitLead(ev) {
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.ok) throw new Error('send');
     $('#fBox').innerHTML = `<button class="x" data-close aria-label="${esc(L.close)}">×</button><div class="done"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 5 5 9-10"/></svg></div><h2>${esc(L.okT)}</h2><p>${esc(L.okP)}</p><p>${esc(model)}</p><button class="btn ghost" data-close>${esc(L.close)}</button></div>`;
-    try { if (window.ym) ym(window.YM_ID, 'reachGoal', 'lead'); if (window.gtag) gtag('event', 'generate_lead'); } catch (_) {}
+    vsMetrics.step('generate_lead');
   } catch (err) {
+    vsMetrics.step('request_error',{error_code:'send'});
     b.disabled = false; b.textContent = L.send;
     $('#ferr').innerHTML = esc(L.eSend) + ' · <a href="https://t.me/VIPSOAT_BOT" target="_blank" rel="noopener">Telegram</a>';
   }
@@ -86,9 +228,9 @@ const TR = {а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ё/g, 'е').replace(/[^a-zа-я0-9ўқғҳ]+/g, ' ').trim();
 const tr = s => s.replace(/[а-яёўқғҳ]/g, c => TR[c] ?? c);
 const box = document.createElement('div');
-box.className = 'sbox'; box.setAttribute('role', 'search');
+box.className = 'sbox ym-hide-content'; box.setAttribute('role', 'search');
 box.innerHTML = `<div class="sin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-<input type="search" id="sq" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="${esc(L.sPh)}" aria-label="${esc(L.btn)}" role="combobox" aria-expanded="true" aria-controls="sres" aria-autocomplete="list">
+<input class="ym-disable-keys" type="search" id="sq" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="${esc(L.sPh)}" aria-label="${esc(L.btn)}" role="combobox" aria-expanded="true" aria-controls="sres" aria-autocomplete="list">
 <button class="sx" type="button" aria-label="${esc(L.close)}">×</button></div><div class="sres" id="sres" role="listbox"></div>`;
 header.appendChild(box);
 const inp = box.querySelector('#sq'), res = box.querySelector('#sres');
@@ -127,6 +269,7 @@ function render() {
   const q = norm(inp.value);
   if (!IDX) { res.innerHTML = ''; return; }
   if (!q) {
+    vsMetrics.results(null);
     const pop = ['Submariner', 'Datejust', 'GMT-Master II', 'Day-Date', 'Nautilus', 'Royal Oak', 'Royal Oak Offshore', 'Code 11.59'];
     const cs = pop.map(n => IDX.c.find(c => c.n === n)).filter(Boolean);
     res.innerHTML = `<h5>${esc(L.sCols)}</h5><div class="chips">` + IDX.b.map(b => `<a href="${path(b.s)}">${esc(b.n)}</a>`).join('') + cs.map(c => `<a href="${path(c.s)}">${esc(c.n)}</a>`).join('') + '</div>';
@@ -136,6 +279,7 @@ function render() {
   const rank = arr => arr.map(o => [score(o, toks), o]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).map(x => x[1]);
   const cols = [...rank(IDX.b).map(b => ({ s: b.s, n: b.n, sub: '' })), ...rank(IDX.c).map(c => ({ s: c.s, n: c.n, sub: c.b + (c.k ? ' · ' + c.k : '') }))].slice(0, 4);
   const items = rank(IDX.i), shown = showAll ? items : items.slice(0, 8);
+  vsMetrics.results(items.length+cols.length);
   let h = '';
   if (cols.length) h += `<h5>${esc(L.sCols)}</h5>` + cols.map(c => `<a class="r" role="option" href="${path(c.s)}"><span class="ci">${ICO}</span><span class="t"><b>${hl(c.n, toks)}</b>${c.sub ? `<small>${esc(c.sub)}</small>` : ''}</span></a>`).join('');
   if (items.length) h += `<h5>${esc(L.sModels)} · ${items.length}</h5>` + shown.map(i => `<a class="r" role="option" href="${path(i.s)}"><img src="${i.m}" alt="" loading="lazy" width="54" height="41"><span class="t"><b>${hl(i.n, toks)}</b><small>${esc(i.b)} · ${hl(i.r, toks)} · ${esc(refLabel)}</small></span></a>`).join('');
@@ -146,7 +290,7 @@ function render() {
 function open() {
   box.classList.add('on'); btn.setAttribute('aria-expanded', 'true');
   inp.focus(); load().then(render); render();
-  try { if (window.ym) ym(window.YM_ID, 'reachGoal', 'search_open'); } catch (_) {}
+  vsMetrics.emit('search_open');
 }
 function close() { box.classList.remove('on'); btn.setAttribute('aria-expanded', 'false'); }
 btn.setAttribute('aria-expanded', 'false');
@@ -162,7 +306,7 @@ inp.addEventListener('keydown', ev => {
     sel = ev.key === 'ArrowDown' ? (sel + 1) % o.length : (sel - 1 + o.length) % o.length;
     o.forEach((a, k) => a.classList.toggle('on', k === sel)); o[sel].scrollIntoView({ block: 'nearest' });
   } else if (ev.key === 'Enter') {
-    const a = o[sel] || o[0]; if (a) { ev.preventDefault(); location.href = a.href; }
+    const a = o[sel] || o[0]; if (a) { ev.preventDefault(); vsMetrics.click(a); location.href = a.href; }
   } else if (ev.key === 'Escape') { close(); btn.focus(); }
 });
 document.addEventListener('keydown', ev => {
@@ -244,7 +388,7 @@ document.addEventListener('click', ev => { if (box.classList.contains('on') && !
     }
     bar.addEventListener('change', function (ev) {
       apply();
-      try { if (window.ym) ym(window.YM_ID, 'reachGoal', 'filter_use'); } catch (_) {}
+      vsMetrics.filters(ev.target,cnt.textContent,fs);
     });
     reset.addEventListener('click', function () { sortSel.value = 'h'; fs.forEach(function (s) { s.value = ''; }); apply(); });
     // восстановить фильтр из адреса (#s=p&mt=steel)

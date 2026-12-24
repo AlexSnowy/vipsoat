@@ -287,3 +287,32 @@ header .callbtn{white-space:nowrap}
  .hero .wrap{gap:28px}
  .vs-ref{letter-spacing:0;font-size:9px}
 }
+
+/* Extended catalogue */
+@media(min-width:981px){.houses{grid-template-columns:repeat(3,minmax(0,1fr))}.house{min-height:195px}}
+.house-menu{position:relative;align-self:center;color:var(--mute)}
+.house-menu summary{cursor:pointer;font-size:14px;padding:10px 6px;list-style:none}
+.house-menu summary::after{content:' ⌄'}
+.house-menu[open] summary{color:var(--ink)}
+.house-list{position:absolute;z-index:6;right:0;top:100%;background:var(--card);border:1px solid var(--line);padding:8px;border-radius:12px;box-shadow:0 16px 48px #0002;min-width:196px}
+.house-list a{display:block}
+.mbox.on{max-height:calc(100dvh - 75px);overflow:auto}
+.brand-grid{margin-top:32px}
+.brand-detail{display:grid;grid-template-columns:1fr 1fr;gap:clamp(28px,5vw,80px);align-items:center;margin-top:32px}
+.brand-detail figure{margin:0}
+.brand-detail h1{font-size:clamp(34px,4vw,58px);line-height:1.06}
+.brand-detail .btn{margin-top:18px}
+.brand-detail figcaption{font-size:13px;color:var(--mute);margin-top:14px}
+.brand-detail .ref{margin:16px 0}
+.brand-detail .vs-model p{font-size:17px}
+.official{background:#faf9f7;display:grid;place-items:center;aspect-ratio:1;overflow:hidden;color:#222}
+.official img{object-fit:contain;width:100%;height:100%;max-height:100%;min-height:0}
+.official span{font:500 clamp(16px,2vw,26px) var(--serif);text-align:center;padding:12px;overflow-wrap:anywhere}
+.official [hidden],.sres img[hidden]{display:none!important}
+@media(max-width:760px){.brand-detail{grid-template-columns:1fr;margin-top:20px}.brand-detail .official{max-height:340px;margin:auto;max-width:100%}.brand-detail .btn{width:100%}.brand-detail figcaption{text-align:center}}
+@media(min-width:1141px) and (max-width:1360px){.links a{font-size:13px;padding-inline:6px}.links{gap:2px}.nav{gap:10px;padding-inline:18px}}
+.item .official + .info h3{display:block;overflow:visible;height:auto;min-height:2.3em;overflow-wrap:anywhere}
+.item .official + .info .ref{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+.brand-detail .official{grid-template-rows:minmax(0,1fr);width:100%}
+.brand-detail .official img{min-height:0;object-fit:contain}
+@media(max-width:760px){.brand-detail .official{width:min(100%,340px)}}

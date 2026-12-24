@@ -93,7 +93,7 @@ box.innerHTML = `<div class="sin"><svg width="20" height="20" viewBox="0 0 24 24
 header.appendChild(box);
 const inp = box.querySelector('#sq'), res = box.querySelector('#sres');
 let IDX = null, loading = null, sel = -1, showAll = false;
-const load = () => loading || (loading = fetch('search.json').then(r => r.json()).then(d => {
+const load = () => loading || (loading = fetch('search.json?v=3').then(r => r.json()).then(d => {
   const prep = (o, txt) => { const h = norm(txt); o._h = h; o._w = h.split(' '); o._c = h.replace(/ /g, ''); o._t = tr(h); return o; };
   d.b.forEach(o => prep(o, o.n + ' ' + o.a));
   d.c.forEach(o => prep(o, o.b + ' ' + o.n + ' ' + o.a));
@@ -270,4 +270,36 @@ document.addEventListener('click', ev => { if (box.classList.contains('on') && !
     a.textContent = 'IWC';
     ap.after(a);
   });
+})();
+
+/* Brand directory */
+(() => {
+  const lang = window.LANG || 'ru';
+  const prefix = lang === 'ru' ? '' : lang + '-';
+  const extra = [['omega','OMEGA'],['hublot','Hublot'],['jaeger-lecoultre','Jaeger-LeCoultre'],['cartier','Cartier']];
+  for (const nav of document.querySelectorAll('header .links, #mbox nav, footer .fl')) {
+    const last = nav.querySelector('a[href="' + prefix + 'iwc"]');
+    if (!last || nav.querySelector('a[href="' + prefix + 'omega"]')) continue;
+    const group = document.createElement('div');
+    group.className = 'house-list';
+    for (const [slug, title] of extra) {
+      const a = document.createElement('a');
+      a.href = prefix + slug;
+      a.textContent = title;
+      group.append(a);
+    }
+    if (!nav.classList.contains('links')) {
+      last.after(...group.children);
+      continue;
+    }
+    const menu = document.createElement('details');
+    menu.className = 'house-menu';
+    const toggle = document.createElement('summary');
+    toggle.textContent = {ru:'Ещё',en:'More',uz:'Yana'}[lang];
+    menu.append(toggle,group);
+    last.after(menu);
+    document.addEventListener('click',e=>{ if (!menu.contains(e.target)) menu.open=false; });
+    document.addEventListener('keydown',e=>{ if (menu.open && e.key==='Escape') { menu.open=false; toggle.focus(); } });
+    menu.addEventListener('focusout',e=>{ if (e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open=false; });
+  }
 })();
